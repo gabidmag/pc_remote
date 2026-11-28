@@ -1,7 +1,7 @@
 #pragma once
 #include <stdint.h>
 
-// Não publique este arquivo em repositório público.
+
 #define WIFI_SSID  "NOME_DA_REDE"
 #define WIFI_SENHA "SENHA_DA_REDE"
 
