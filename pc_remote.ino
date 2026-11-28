@@ -1,6 +1,3 @@
-// PC Remote - Etapa 3: ESP32 envia Magic Packet (Wake-on-LAN)
-// Placa: ESP32 Dev Module (ESP32 D32, 30 pinos)
-// Disparo: digite 'w' no Monitor Serial (115200) ou segure o botão BOOT por 1 s.
 
 #include <WiFi.h>
 #include <WiFiUdp.h>
