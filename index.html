@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PC Remote</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#14171c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PC Remote">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{
+  --bg:#14171c; --surface:#1c2128; --surface2:#242b34; --line:#2e3742;
+  --text:#e8edf2; --muted:#9aa6b2; --cyan:#3dd6f5; --green:#3ecf8e; --amber:#f5b73d; --red:#ff6b6b;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f2f5f8; --surface:#ffffff; --surface2:#e8edf2; --line:#d3dbe3;
+    --text:#161b21; --muted:#56626f; --cyan:#0a7f9b; --green:#12805a; --amber:#9a6500; --red:#c93333;
+    color-scheme:light;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif}
+body{padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);min-height:100vh}
+main{max-width:520px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+h1{font-size:20px;margin:0;font-weight:650}
+.conn{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--green)} .dot.wait{background:var(--amber)} .dot.bad{background:var(--red)}
+.icon-btn{background:none;border:1px solid var(--line);color:var(--text);border-radius:10px;min-width:44px;min-height:44px;font-size:14px;padding:0 12px;cursor:pointer}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px}
+.pcname{color:var(--muted);font-size:14px;margin:0 0 4px}
+.state{font-size:34px;font-weight:700;margin:0;letter-spacing:-.5px}
+.state.ok{color:var(--green)} .state.none{color:var(--amber)}
+.hint{color:var(--muted);font-size:14px;margin:8px 0 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.act{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:16px;min-height:96px;font-size:17px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.act svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.act.primary{background:var(--cyan);border-color:var(--cyan);color:#06222a}
+.act.danger{color:var(--red)}
+.act:active{transform:scale(.98)}
+.act:disabled{opacity:.45}
+button:focus-visible,input:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+h2{font-size:15px;margin:0 0 10px;font-weight:650}
+#log{list-style:none;margin:0;padding:0;font-size:14px}
+#log li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+#log li:first-child{border-top:0}
+#log .t{color:var(--muted);white-space:nowrap}
+.empty{color:var(--muted);font-size:14px}
+footer{color:var(--muted);font-size:13px;text-align:center;padding:8px 0 24px}
+dialog{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:20px;padding:22px;width:min(92vw,420px)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h3{margin:0 0 8px;font-size:19px}
+dialog p{margin:0 0 18px;color:var(--muted)}
+.row{display:flex;gap:10px}
+.row button{flex:1;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--text);font-size:16px;font-weight:600;cursor:pointer}
+.row .go{background:var(--red);border-color:var(--red);color:#1a0505}
+.row .go.safe{background:var(--cyan);border-color:var(--cyan);color:#06222a}
+label{display:block;font-size:14px;color:var(--muted);margin:12px 0 4px}
+input{width:100%;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);padding:0 12px;font-size:16px}
+.err{color:var(--red);font-size:14px;min-height:20px;margin:10px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>PC Remote</h1>
+    <div class="conn"><span class="dot" id="connDot"></span><span id="connTxt">Desconectado</span></div>
+    <button class="icon-btn" id="openCfg" aria-label="Abrir configurações">Ajustes</button>
+  </header>
+
+  <section class="card" aria-live="polite">
+    <p class="pcname" id="pcName">Meu desktop</p>
+    <p class="state none" id="state">Sem resposta</p>
+    <p class="hint" id="stateHint">Aguardando o primeiro sinal do computador.</p>
+  </section>
+
+  <div class="grid">
+    <button class="act primary" data-a="wake">
+      <svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>Ligar / acordar</button>
+    <button class="act" data-a="suspend">
+      <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Suspender</button>
+    <button class="act danger" data-a="shutdown">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg>Desligar</button>
+    <button class="act danger" data-a="restart">
+      <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>Reiniciar</button>
+  </div>
+
+  <section class="card">
+    <h2>Atividade recente</h2>
+    <ul id="log"></ul>
+    <p class="empty" id="logEmpty">Nenhum comando enviado ainda.</p>
+  </section>
+
+  <footer>PC Remote v0.1 · Ausência de resposta não prova que o PC está desligado.</footer>
+</main>
+
+<dialog id="confirm">
+  <h3 id="cTitle"></h3>
+  <p id="cText"></p>
+  <div class="row">
+    <button id="cNo">Cancelar</button>
+    <button class="go" id="cYes">Confirmar</button>
+  </div>
+</dialog>
+
+<dialog id="cfg">
+  <h3>Ajustes</h3>
+  <label for="fName">Nome do computador</label>
+  <input id="fName" autocomplete="off">
+  <label for="fUrl">Endereço do broker (wss://...)</label>
+  <input id="fUrl" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="wss://seu-broker:8884/mqtt">
+  <label for="fUser">Usuário MQTT</label>
+  <input id="fUser" autocapitalize="off" autocomplete="off">
+  <label for="fPass">Senha MQTT</label>
+  <input id="fPass" type="password" autocomplete="off">
+  <label for="fBase">Prefixo dos tópicos</label>
+  <input id="fBase" autocapitalize="off" autocomplete="off" placeholder="pcremote">
+  <p class="err" id="cfgErr" role="alert"></p>
+  <div class="row">
+    <button id="cfgCancel">Fechar</button>
+    <button class="go safe" id="cfgSave">Salvar e conectar</button>
+  </div>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+(function(){
+  const $ = (id) => document.getElementById(id);
+  const HEARTBEAT_LIMITE_S = 90;
+  const ACOES = {
+    wake:     {nome:"Ligar / acordar", confirmar:false},
+    suspend:  {nome:"Suspender",       confirmar:true, texto:"O Windows vai entrar em suspensão. Você poderá acordá-lo depois, se o Wake-on-LAN estiver funcionando."},
+    shutdown: {nome:"Desligar",        confirmar:true, texto:"O Windows será desligado. Salve o que estiver aberto antes de continuar."},
+    restart:  {nome:"Reiniciar",       confirmar:true, texto:"O Windows será reiniciado. Salve o que estiver aberto antes de continuar."}
+  };
+
+  let cfg = {name:"Meu desktop", url:"", user:"", pass:"", base:"pcremote"};
+  try { Object.assign(cfg, JSON.parse(localStorage.getItem("pcremote-cfg") || "{}")); } catch(e){}
+
+  let client = null, ultimoBeat = 0, logItens = [], pendente = null;
+
+  function quando(ts){
+    return new Date(ts).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  }
+  function setConn(txt, cls){
+    $("connTxt").textContent = txt; $("connDot").className = "dot " + (cls||"");
+    document.querySelectorAll(".act").forEach(b => b.disabled = cls !== "ok");
+  }
+  function addLog(txt){
+    logItens.unshift({txt, ts:Date.now()}); logItens = logItens.slice(0,6); renderLog();
+  }
+  function renderLog(){
+    const ul = $("log"); ul.innerHTML = "";
+    logItens.forEach(i => {
+      const li = document.createElement("li");
+      const a = document.createElement("span"); a.textContent = i.txt;
+      const t = document.createElement("span"); t.className = "t"; t.textContent = quando(i.ts);
+      li.append(a,t); ul.append(li);
+    });
+    $("logEmpty").style.display = logItens.length ? "none" : "block";
+  }
+  function renderEstado(){
+    $("pcName").textContent = cfg.name || "Meu desktop";
+    const st = $("state"), hint = $("stateHint");
+    const idade = ultimoBeat ? (Date.now() - ultimoBeat)/1000 : Infinity;
+    if (idade <= HEARTBEAT_LIMITE_S){
+      st.textContent = "Online"; st.className = "state ok";
+      hint.textContent = "Último sinal às " + quando(ultimoBeat) + ".";
+    } else {
+      st.textContent = "Sem resposta"; st.className = "state none";
+      hint.textContent = ultimoBeat
+        ? "Último sinal às " + quando(ultimoBeat) + ". Pode estar desligado, suspenso ou sem internet."
+        : "Nenhum sinal recebido ainda. O PC pode estar desligado, suspenso ou o agente não está rodando.";
+    }
+  }
+
+  function conectar(){
+    if (client){ try{client.end(true);}catch(e){} client = null; }
+    if (typeof mqtt === "undefined"){ setConn("Biblioteca MQTT indisponível","bad"); return; }
+    if (!cfg.url){ setConn("Configure o broker em Ajustes","wait"); return; }
+    setConn("Conectando…","wait");
+    try {
+      client = mqtt.connect(cfg.url,{username:cfg.user,password:cfg.pass,reconnectPeriod:4000,connectTimeout:10000,clean:true,
+        clientId:"pcremote-web-" + Math.random().toString(16).slice(2,10)});
+    } catch(e){ setConn("Endereço inválido","bad"); return; }
+    client.on("connect", () => {
+      setConn("Serviço conectado","ok");
+      client.subscribe([cfg.base + "/pc/status", cfg.base + "/esp/ack"]);
+    });
+    client.on("reconnect", () => setConn("Reconectando…","wait"));
+    client.on("offline", () => setConn("Sem conexão com o serviço","bad"));
+    client.on("error", () => setConn("Erro de conexão","bad"));
+    client.on("message", (topic, payload) => {
+      let d = {}; try { d = JSON.parse(payload.toString()); } catch(e){ return; }
+      if (topic.endsWith("/pc/status")){
+        if (typeof d.ts === "number") ultimoBeat = d.ts * 1000; else ultimoBeat = Date.now();
+        renderEstado();
+      } else if (topic.endsWith("/esp/ack")){
+        const a = ACOES[d.action] ? ACOES[d.action].nome : (d.action || "Comando");
+        addLog(a + ": " + (d.status === "ok" ? "recebido pelo módulo" : "falhou (" + (d.status || "sem detalhe") + ")"));
+      }
+    });
+  }
+
+  function enviar(acao){
+    if (!client || !client.connected){ addLog("Não foi possível enviar: sem conexão"); return; }
+    const msg = {id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()), action: acao, ts: Math.floor(Date.now()/1000)};
+    client.publish(cfg.base + "/cmd", JSON.stringify(msg), {qos:1}, (err) => {
+      addLog(err ? "Não foi possível enviar: " + ACOES[acao].nome
+                 : ACOES[acao].nome + ": comando enviado, aguardando resposta");
+    });
+  }
+
+  document.querySelectorAll(".act").forEach(b => b.addEventListener("click", () => {
+    const a = ACOES[b.dataset.a];
+    if (!a.confirmar){ enviar(b.dataset.a); return; }
+    pendente = b.dataset.a;
+    $("cTitle").textContent = a.nome + " o computador?";
+    $("cText").textContent = a.texto;
+    $("cYes").textContent = a.nome;
+    $("confirm").showModal();
+  }));
+  $("cNo").onclick = () => { pendente = null; $("confirm").close(); };
+  $("cYes").onclick = () => { const a = pendente; pendente = null; $("confirm").close(); if (a) enviar(a); };
+
+  $("openCfg").onclick = () => {
+    $("fName").value = cfg.name; $("fUrl").value = cfg.url; $("fUser").value = cfg.user;
+    $("fPass").value = cfg.pass; $("fBase").value = cfg.base; $("cfgErr").textContent = "";
+    $("cfg").showModal();
+  };
+  $("cfgCancel").onclick = () => $("cfg").close();
+  $("cfgSave").onclick = () => {
+    const url = $("fUrl").value.trim();
+    if (url && !/^wss:\/\//i.test(url)){ $("cfgErr").textContent = "Use um endereço que comece com wss:// (conexão segura)."; return; }
+    cfg = {name:$("fName").value.trim() || "Meu desktop", url, user:$("fUser").value.trim(),
+           pass:$("fPass").value, base:($("fBase").value.trim() || "pcremote").replace(/^\/+|\/+$/g,"")};
+    try { localStorage.setItem("pcremote-cfg", JSON.stringify(cfg)); } catch(e){}
+    $("cfg").close(); renderEstado(); conectar();
+  };
+
+  setInterval(renderEstado, 5000);
+  renderLog(); renderEstado(); setConn("Desconectado",""); conectar();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body>
+</html>
