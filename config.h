@@ -6,8 +6,8 @@
 #define WIFI_SENHA "SENHA_DA_REDE"
 
 // Escolha qual MAC usar:
-//   0 = teste agora (MAC do Wi-Fi do seu notebook)
-//   1 = PC do seu irmão (MAC da placa Ethernet, com cabo de rede)
+//   0 = teste agora (MAC do Wi-Fi do notebook que for usado pra testar)
+//   1 = PC da pessoa que for usar (MAC da placa Ethernet, com cabo de rede)
 #define USAR_ETHERNET 0
 
 // ipconfig /all -> "Endereço Físico".  AA-BB-CC-DD-EE-FF -> 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF
